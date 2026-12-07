@@ -94,11 +94,21 @@ function validateLine(line: string): void {
 function outputDir(): string {
   // The grader sandbox provides a writable /output. Locally, fall back to
   // ./output so `node main.ts` still works and exits 0.
-  const preferred = process.env.OUTPUT_DIR ?? "/output";
+  const explicit = process.env.OUTPUT_DIR;
+  const preferred = explicit ?? "/output";
   try {
     mkdirSync(preferred, { recursive: true });
     return preferred;
-  } catch {
+  } catch (err) {
+    // An explicitly requested directory must not fail silently: writing
+    // entry.txt somewhere else while still exiting 0 would leave the
+    // caller looking in an empty directory. Only the built-in default
+    // may fall back to ./output.
+    if (explicit !== undefined) {
+      throw new Error(
+        `cannot create OUTPUT_DIR ${JSON.stringify(explicit)}: ${(err as Error).message}`,
+      );
+    }
     const local = join(process.cwd(), "output");
     mkdirSync(local, { recursive: true });
     return local;
